@@ -5,11 +5,11 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  FlatList,
   ScrollView,
   StyleSheet,
   Alert,
   Platform,
+  Share,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -23,14 +23,14 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const STORAGE_KEY = '@medmind_v1';
+const STORAGE_KEY = '@medmind_v2';
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const defaultState = {
   meds: [
-    { id: uid(), name: 'Vitamin D', dose: '1 capsule', time: '08:00', pillsLeft: 20, refillAt: 5, color: '#4F8EF7' },
-    { id: uid(), name: 'Blood Pressure', dose: '1 tablet', time: '20:00', pillsLeft: 12, refillAt: 5, color: '#34C759' },
+    { id: uid(), name: 'Vitamin D', dose: '1 capsule', time: '08:00', pillsLeft: 20, refillAt: 5, color: '#4F8EF7', notes: 'After breakfast' },
+    { id: uid(), name: 'Blood Pressure', dose: '1 tablet', time: '20:00', pillsLeft: 12, refillAt: 5, color: '#34C759', notes: '' },
   ],
   log: {}, // { 'YYYY-MM-DD': { [medId]: 'HH:MM' } }
 };
@@ -53,17 +53,24 @@ export default function App() {
   const [state, setState] = useState(defaultState);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState('today'); // today | add | history
+  const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState('');
   const [dose, setDose] = useState('');
   const [time, setTime] = useState('');
   const [pillsLeft, setPillsLeft] = useState('');
   const [refillAt, setRefillAt] = useState('5');
+  const [notes, setNotes] = useState('');
+  const [notifStatus, setNotifStatus] = useState('unknown');
 
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) setState(JSON.parse(raw));
+        else {
+          const old = await AsyncStorage.getItem('@medmind_v1');
+          if (old) setState(JSON.parse(old));
+        }
       } catch (e) {
         console.log('load error', e);
       } finally {
@@ -79,8 +86,9 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      if (Platform.OS === 'web') return;
+      if (Platform.OS === 'web') { setNotifStatus('web'); return; }
       const { status } = await Notifications.requestPermissionsAsync();
+      setNotifStatus(status);
       if (status !== 'granted') return;
       await Notifications.cancelAllScheduledNotificationsAsync();
       for (const med of state.meds) {
@@ -91,6 +99,7 @@ export default function App() {
             title: 'MedMind reminder',
             body: `Time to take ${med.name}${med.dose ? ` (${med.dose})` : ''}`,
             sound: false,
+            data: { medId: med.id },
           },
           trigger: { hour: t.hour, minute: t.minute, repeats: true },
         });
@@ -110,7 +119,6 @@ export default function App() {
   const markTaken = (medId) => {
     setState((prev) => {
       const day = { ...(prev.log[today] || {}) };
-      const med = prev.meds.find((m) => m.id === medId);
       if (day[medId]) {
         delete day[medId];
         return { ...prev, log: { ...prev.log, [today]: day } };
@@ -123,36 +131,83 @@ export default function App() {
     });
   };
 
-  const addMed = () => {
+  const resetForm = () => {
+    setEditingId(null); setName(''); setDose(''); setTime(''); setPillsLeft(''); setRefillAt('5'); setNotes('');
+  };
+
+  const startEdit = (med) => {
+    setEditingId(med.id);
+    setName(med.name); setDose(med.dose || ''); setTime(med.time || '');
+    setPillsLeft(String(med.pillsLeft ?? '')); setRefillAt(String(med.refillAt ?? '5')); setNotes(med.notes || '');
+    setTab('add');
+  };
+
+  const saveMed = () => {
     if (!name.trim()) return Alert.alert('Missing name', 'Please enter a medicine name.');
     const t = parseTime(time);
     if (!t) return Alert.alert('Invalid time', 'Use 24-hour format HH:MM, e.g. 08:30.');
-    const med = {
-      id: uid(),
+    const payload = {
       name: name.trim(),
       dose: dose.trim(),
       time: `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`,
       pillsLeft: Math.max(0, parseInt(pillsLeft || '0', 10) || 0),
       refillAt: Math.max(0, parseInt(refillAt || '5', 10) || 5),
-      color: ['#4F8EF7', '#34C759', '#FF9500', '#AF52DE', '#FF3B30'][state.meds.length % 5],
+      notes: notes.trim(),
     };
-    setState((prev) => ({ ...prev, meds: [...prev.meds, med] }));
-    setName(''); setDose(''); setTime(''); setPillsLeft(''); setRefillAt('5');
+    if (editingId) {
+      setState((prev) => ({ ...prev, meds: prev.meds.map((m) => m.id === editingId ? { ...m, ...payload } : m) }));
+    } else {
+      const med = { id: uid(), ...payload, color: ['#4F8EF7', '#34C759', '#FF9500', '#AF52DE', '#FF3B30'][state.meds.length % 5] };
+      setState((prev) => ({ ...prev, meds: [...prev.meds, med] }));
+    }
+    resetForm();
     setTab('today');
   };
 
   const removeMed = (id) => {
     Alert.alert('Remove medicine', 'Delete this medicine and its reminders?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => setState((p) => ({ ...p, meds: p.meds.filter((m) => m.id !== id) })) },
+      { text: 'Delete', style: 'destructive', onPress: () => { setState((p) => ({ ...p, meds: p.meds.filter((m) => m.id !== id) })); if (editingId === id) resetForm(); } },
     ]);
   };
 
   const refill = (id) => {
-    Alert.alert('Refill', 'Add 30 pills/doses?', [
+    Alert.alert('Refill', 'How many doses to add?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Add 30', onPress: () => setState((p) => ({ ...p, meds: p.meds.map((m) => m.id === id ? { ...m, pillsLeft: (Number(m.pillsLeft)||0) + 30 } : m) })) },
+      { text: '+10', onPress: () => adjustStock(id, 10) },
+      { text: '+30', onPress: () => adjustStock(id, 30) },
     ]);
+  };
+  const adjustStock = (id, delta) => setState((p) => ({ ...p, meds: p.meds.map((m) => m.id === id ? { ...m, pillsLeft: Math.max(0, (Number(m.pillsLeft)||0) + delta) } : m) }));
+
+  const markAllTaken = () => {
+    setState((prev) => {
+      const day = { ...(prev.log[today] || {}) };
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const meds = prev.meds.map((m) => {
+        if (!day[m.id]) { day[m.id] = now; return { ...m, pillsLeft: Math.max(0, (Number(m.pillsLeft)||0) - 1) }; }
+        return m;
+      });
+      return { ...prev, meds, log: { ...prev.log, [today]: day } };
+    });
+  };
+
+  const clearToday = () => {
+    Alert.alert('Clear today', 'Reset today\'s checkmarks? (Stock counts will not change.)', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: () => setState((p) => ({ ...p, log: { ...p.log, [today]: {} } })) },
+    ]);
+  };
+
+  const exportData = async () => {
+    const summary = {
+      exportedAt: new Date().toISOString(),
+      meds: state.meds.map(({name,dose,time,pillsLeft,refillAt,notes}) => ({name,dose,time,pillsLeft,refillAt,notes})),
+      historyDays: Object.keys(state.log).length,
+    };
+    const text = `MedMind summary\n${JSON.stringify(summary, null, 2)}`;
+    try { await Share.share({ message: text }); }
+    catch { Alert.alert('Summary', text); }
   };
 
   const historyDays = Object.keys(state.log).sort().reverse().slice(0, 14);
@@ -173,7 +228,7 @@ export default function App() {
       <View style={styles.tabs}>
         {[
           { k: 'today', label: 'Today' },
-          { k: 'add', label: 'Add med' },
+          { k: 'add', label: editingId ? 'Edit' : 'Add med' },
           { k: 'history', label: 'History' },
         ].map((t) => (
           <TouchableOpacity key={t.k} onPress={() => setTab(t.k)} style={[styles.tab, tab === t.k && styles.tabActive]}>
@@ -191,7 +246,15 @@ export default function App() {
               <View style={[styles.progressFill, { width: `${progress.pct}%` }]} />
             </View>
             <Text style={styles.muted}>{progress.done} of {progress.total} doses taken • {today}</Text>
+            <View style={styles.rowActions}>
+              <TouchableOpacity onPress={markAllTaken} style={styles.smallBtn}><Text style={styles.smallBtnText}>Mark all taken</Text></TouchableOpacity>
+              <TouchableOpacity onPress={clearToday} style={[styles.smallBtn, styles.smallBtnGhost]}><Text style={[styles.smallBtnText, styles.smallBtnTextGhost]}>Clear today</Text></TouchableOpacity>
+            </View>
           </View>
+
+          {notifStatus !== 'granted' && notifStatus !== 'unknown' && (
+            <View style={styles.notice}><Text style={styles.noticeText}>Notifications: {notifStatus === 'web' ? 'use a phone/Expo Go for reminders.' : 'permission not granted — enable in settings for reminders.'}</Text></View>
+          )}
 
           {state.meds.length === 0 && (
             <View style={styles.empty}>
@@ -204,7 +267,7 @@ export default function App() {
             const taken = !!takenMap[med.id];
             const low = Number(med.pillsLeft) <= Number(med.refillAt);
             return (
-              <TouchableOpacity key={med.id} style={styles.medCard} onPress={() => markTaken(med.id)} onLongPress={() => removeMed(med.id)}>
+              <TouchableOpacity key={med.id} style={styles.medCard} onPress={() => markTaken(med.id)} onLongPress={() => startEdit(med)}>
                 <View style={[styles.medDot, { backgroundColor: med.color }]} />
                 <View style={{ flex: 1 }}>
                   <View style={styles.rowBetween}>
@@ -212,6 +275,7 @@ export default function App() {
                     <Text style={styles.medTime}>{timeLabel(med.time)}</Text>
                   </View>
                   <Text style={styles.muted}>{med.dose || 'Dose not set'} • {med.pillsLeft} left</Text>
+                  {med.notes ? <Text style={styles.notes}>{med.notes}</Text> : null}
                   {low && (
                     <TouchableOpacity onPress={() => refill(med.id)} style={styles.refillPill}>
                       <Text style={styles.refillText}>Low stock — tap to refill</Text>
@@ -225,14 +289,14 @@ export default function App() {
               </TouchableOpacity>
             );
           })}
-          <Text style={styles.hint}>Tip: tap to mark taken/undo. Long-press to remove.</Text>
+          <Text style={styles.hint}>Tip: tap to mark taken/undo. Long-press to edit. Use Add tab to delete.</Text>
         </ScrollView>
       )}
 
       {tab === 'add' && (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Add a medicine</Text>
+            <Text style={styles.cardTitle}>{editingId ? 'Edit medicine' : 'Add a medicine'}</Text>
             <Text style={styles.label}>Medicine name *</Text>
             <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Metformin" placeholderTextColor="#999" />
             <Text style={styles.label}>Dose</Text>
@@ -249,10 +313,18 @@ export default function App() {
                 <TextInput style={styles.input} value={refillAt} onChangeText={setRefillAt} placeholder="5" placeholderTextColor="#999" keyboardType="numeric" />
               </View>
             </View>
-            <TouchableOpacity style={styles.primaryBtn} onPress={addMed}>
-              <Text style={styles.primaryBtnText}>Save medicine</Text>
+            <Text style={styles.label}>Notes (optional)</Text>
+            <TextInput style={styles.input} value={notes} onChangeText={setNotes} placeholder="e.g. after food" placeholderTextColor="#999" />
+            <TouchableOpacity style={styles.primaryBtn} onPress={saveMed}>
+              <Text style={styles.primaryBtnText}>{editingId ? 'Save changes' : 'Save medicine'}</Text>
             </TouchableOpacity>
-            <Text style={styles.muted}>Reminders are scheduled daily at the time you set (allow notifications).</Text>
+            {editingId ? (
+              <View style={styles.rowActions}>
+                <TouchableOpacity style={[styles.smallBtn, styles.smallBtnGhost]} onPress={() => { resetForm(); setTab('today'); }}><Text style={[styles.smallBtnText, styles.smallBtnTextGhost]}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity style={[styles.smallBtn, styles.dangerBtn]} onPress={() => removeMed(editingId)}><Text style={styles.dangerBtnText}>Delete</Text></TouchableOpacity>
+              </View>
+            ) : null}
+            <Text style={styles.muted}>Reminders are scheduled daily at the time you set (allow notifications on a physical device).</Text>
           </View>
         </ScrollView>
       )}
@@ -275,6 +347,13 @@ export default function App() {
                 </View>
               );
             })}
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Data & privacy</Text>
+            <Text style={styles.muted}>Your medicine list and logs stay on this device (local storage). No account, no server.</Text>
+            <View style={styles.rowActions}>
+              <TouchableOpacity style={styles.smallBtn} onPress={exportData}><Text style={styles.smallBtnText}>Export summary</Text></TouchableOpacity>
+            </View>
           </View>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>About</Text>
@@ -315,6 +394,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   medName: { fontSize: 16, fontWeight: '700', color: '#162033' },
   medTime: { fontSize: 13, color: '#2F6FED', fontWeight: '700' },
+  notes: { color: '#8A6A00', fontSize: 12, marginTop: 2 },
   check: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center', marginLeft: 10 },
   checkOn: { backgroundColor: '#34C759', borderColor: '#34C759' },
   checkMark: { color: '#CBD5E1', fontWeight: '800' },
@@ -328,6 +408,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   primaryBtn: { backgroundColor: '#2F6FED', paddingVertical: 14, borderRadius: 14, alignItems: 'center', marginTop: 18, marginBottom: 10 },
   primaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  rowActions: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  smallBtn: { backgroundColor: '#2F6FED', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10 },
+  smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  smallBtnGhost: { backgroundColor: '#EEF2F7' },
+  smallBtnTextGhost: { color: '#374151' },
+  dangerBtn: { backgroundColor: '#FDECEC' },
+  dangerBtnText: { color: '#C0352B', fontWeight: '700', fontSize: 12 },
+  notice: { backgroundColor: '#FFF8E6', padding: 12, borderRadius: 12, marginBottom: 12 },
+  noticeText: { color: '#7A5B00', fontSize: 12 },
   historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F2F5' },
   historyDay: { fontSize: 15, fontWeight: '700', color: '#162033' },
   historyCount: { backgroundColor: '#EEF4FF', minWidth: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

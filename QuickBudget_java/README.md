@@ -30,3 +30,12 @@ CLI (with Android SDK installed):
 - `applicationId`: `com.afeez.quickbudget`
 - `versionCode`/`versionName` set
 - For Play Store: configure signing in `app/build.gradle` and upload the `.aab`.
+
+## Review
+See [REVIEW.md](REVIEW.md) for the systematic review and next-step roadmap.
+
+## Refined in this version
+- Monthly budget progress with warning/over-budget states
+- Category + note capture, recent list, long-press delete
+- Local-only persistence (no account)
+- Simple Material-styled UI

@@ -31,3 +31,12 @@ flutter test
 
 ## Notes
 This source is ready for a standard Flutter project. On a machine with Flutter installed, run `flutter create .` in this folder to generate platform scaffolding if needed, then replace `lib/main.dart` and `pubspec.yaml` with these files.
+
+## Review
+See [REVIEW.md](REVIEW.md) for the systematic review and next-step roadmap.
+
+## Refined in this version
+- Expiry-first dashboard (fresh/expiring/expired)
+- Add/edit/delete/mark-used flows
+- Category filter and local persistence
+- Clear empty-state and tips

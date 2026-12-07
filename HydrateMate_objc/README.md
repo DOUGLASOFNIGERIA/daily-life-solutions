@@ -29,3 +29,13 @@ People often forget to drink water during busy work/study days, which affects en
 
 ## Notes
 This is a source-complete Objective-C app. Building/signing for the Apple App Store requires macOS + Xcode + an Apple Developer account.
+
+## Review
+See [REVIEW.md](REVIEW.md) for the systematic review and next-step roadmap.
+
+## Refined in this version
+- Daily progress ring/bar with ml totals
+- Goal + glass-size settings
+- 2-hour local reminders (8am–8pm)
+- Undo/reset and 7-day local history
+- Shareable daily summary

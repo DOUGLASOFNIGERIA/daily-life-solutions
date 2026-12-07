@@ -5,20 +5,21 @@ static NSString * const kGoalKey = @"hydrate_goal";
 static NSString * const kTodayKey = @"hydrate_today";
 static NSString * const kTodayDateKey = @"hydrate_today_date";
 static NSString * const kGlassMlKey = @"hydrate_glass_ml";
+static NSString * const kHistoryKey = @"hydrate_history"; // dict date->count
 
 @interface ViewController ()
-@property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, strong) UILabel *subtitleLabel;
 @property (nonatomic, strong) UILabel *progressLabel;
 @property (nonatomic, strong) UILabel *detailLabel;
 @property (nonatomic, strong) UIProgressView *progressView;
 @property (nonatomic, strong) UILabel *streakLabel;
+@property (nonatomic, strong) UILabel *historyLabel;
 @property (nonatomic, strong) UIStepper *goalStepper;
 @property (nonatomic, strong) UILabel *goalValueLabel;
 @property (nonatomic, strong) UISegmentedControl *glassControl;
 @property (nonatomic, assign) NSInteger goal;
 @property (nonatomic, assign) NSInteger todayCount;
 @property (nonatomic, assign) NSInteger glassMl;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *history;
 @end
 
 @implementation ViewController
@@ -28,6 +29,7 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
     self.view.backgroundColor = [UIColor colorWithRed:0.95 green:0.98 blue:1.0 alpha:1.0];
     self.navigationItem.title = @"HydrateMate";
     self.navigationController.navigationBar.prefersLargeTitles = YES;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(shareSummary)];
 
     [self loadState];
     [self buildUI];
@@ -40,15 +42,30 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
     NSInteger savedGoal = [d integerForKey:kGoalKey];
     self.goal = savedGoal > 0 ? savedGoal : 8;
     self.glassMl = [d integerForKey:kGlassMlKey] > 0 ? [d integerForKey:kGlassMlKey] : 250;
+    NSDictionary *savedHistory = [d dictionaryForKey:kHistoryKey];
+    self.history = savedHistory ? [savedHistory mutableCopy] : [NSMutableDictionary dictionary];
 
     NSString *savedDate = [d stringForKey:kTodayDateKey];
     NSString *today = [self todayString];
     if ([savedDate isEqualToString:today]) {
         self.todayCount = [d integerForKey:kTodayKey];
     } else {
+        if (savedDate.length > 0) {
+            self.history[savedDate] = @([d integerForKey:kTodayKey]);
+        }
         self.todayCount = 0;
         [d setObject:today forKey:kTodayDateKey];
         [d setInteger:0 forKey:kTodayKey];
+    }
+    [self trimHistory];
+}
+
+- (void)trimHistory {
+    // keep last 14 days
+    NSArray *keys = [[self.history allKeys] sortedArrayUsingSelector:@selector(compare:)];
+    if (keys.count > 14) {
+        NSInteger removeCount = keys.count - 14;
+        for (NSInteger i = 0; i < removeCount; i++) { [self.history removeObjectForKey:keys[i]]; }
     }
 }
 
@@ -58,6 +75,9 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
     [d setInteger:self.todayCount forKey:kTodayKey];
     [d setObject:[self todayString] forKey:kTodayDateKey];
     [d setInteger:self.glassMl forKey:kGlassMlKey];
+    self.history[[self todayString]] = @(self.todayCount);
+    [self trimHistory];
+    [d setObject:self.history forKey:kHistoryKey];
     [d synchronize];
 }
 
@@ -88,11 +108,11 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
         [content.widthAnchor constraintEqualToAnchor:scroll.widthAnchor]
     ]];
 
-    self.subtitleLabel = [[UILabel alloc] init];
-    self.subtitleLabel.text = @"Small sips, steady energy. Track your water through the day.";
-    self.subtitleLabel.font = [UIFont systemFontOfSize:14];
-    self.subtitleLabel.textColor = [UIColor colorWithWhite:0.35 alpha:1.0];
-    self.subtitleLabel.numberOfLines = 0;
+    UILabel *subtitle = [[UILabel alloc] init];
+    subtitle.text = @"Small sips, steady energy. Track your water through the day.";
+    subtitle.font = [UIFont systemFontOfSize:14];
+    subtitle.textColor = [UIColor colorWithWhite:0.35 alpha:1.0];
+    subtitle.numberOfLines = 0;
 
     UIView *card = [self cardView];
     self.progressLabel = [[UILabel alloc] init];
@@ -126,28 +146,21 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
         [cardStack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-18]
     ]];
 
-    UIButton *addBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [addBtn setTitle:@"＋  Log a glass" forState:UIControlStateNormal];
-    addBtn.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
-    addBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.45 blue:0.85 alpha:1.0];
-    [addBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    addBtn.layer.cornerRadius = 14;
-    addBtn.contentEdgeInsets = UIEdgeInsetsMake(14, 16, 14, 16);
-    [addBtn addTarget:self action:@selector(addGlass) forControlEvents:UIControlEventTouchUpInside];
-
-    UIButton *undoBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [undoBtn setTitle:@"Undo" forState:UIControlStateNormal];
-    undoBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    undoBtn.backgroundColor = [UIColor colorWithRed:0.90 green:0.94 blue:0.99 alpha:1.0];
-    [undoBtn setTitleColor:[UIColor colorWithRed:0.06 green:0.45 blue:0.85 alpha:1.0] forState:UIControlStateNormal];
-    undoBtn.layer.cornerRadius = 14;
-    undoBtn.contentEdgeInsets = UIEdgeInsetsMake(14, 16, 14, 16);
-    [undoBtn addTarget:self action:@selector(undoGlass) forControlEvents:UIControlEventTouchUpInside];
-
+    UIButton *addBtn = [self primaryButton:@"＋  Log a glass" action:@selector(addGlass)];
+    UIButton *undoBtn = [self secondaryButton:@"Undo" action:@selector(undoGlass)];
     UIStackView *btnRow = [[UIStackView alloc] initWithArrangedSubviews:@[addBtn, undoBtn]];
     btnRow.axis = UILayoutConstraintAxisHorizontal;
     btnRow.spacing = 12;
     btnRow.distribution = UIStackViewDistributionFillEqually;
+
+    UIButton *quick1 = [self secondaryButton:@"+250 ml" action:@selector(addQuick250)];
+    UIButton *quick2 = [self secondaryButton:@"+500 ml" action:@selector(addQuick500)];
+    UIButton *resetBtn = [self secondaryButton:@"Reset today" action:@selector(resetToday)];
+    [resetBtn setTitleColor:[UIColor colorWithRed:0.75 green:0.2 blue:0.2 alpha:1.0] forState:UIControlStateNormal];
+    UIStackView *quickRow = [[UIStackView alloc] initWithArrangedSubviews:@[quick1, quick2, resetBtn]];
+    quickRow.axis = UILayoutConstraintAxisHorizontal;
+    quickRow.spacing = 8;
+    quickRow.distribution = UIStackViewDistributionFillEqually;
 
     UIView *settings = [self cardView];
     UILabel *settingsTitle = [[UILabel alloc] init];
@@ -202,14 +215,34 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
         [settingsStack.bottomAnchor constraintEqualToAnchor:settings.bottomAnchor constant:-16]
     ]];
 
+    UIView *historyCard = [self cardView];
+    UILabel *hTitle = [[UILabel alloc] init];
+    hTitle.text = @"Last 7 days";
+    hTitle.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+    self.historyLabel = [[UILabel alloc] init];
+    self.historyLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightRegular];
+    self.historyLabel.textColor = [UIColor colorWithWhite:0.25 alpha:1.0];
+    self.historyLabel.numberOfLines = 0;
+    UIStackView *hStack = [[UIStackView alloc] initWithArrangedSubviews:@[hTitle, self.historyLabel]];
+    hStack.axis = UILayoutConstraintAxisVertical;
+    hStack.spacing = 10;
+    hStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [historyCard addSubview:hStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [hStack.topAnchor constraintEqualToAnchor:historyCard.topAnchor constant:16],
+        [hStack.leadingAnchor constraintEqualToAnchor:historyCard.leadingAnchor constant:16],
+        [hStack.trailingAnchor constraintEqualToAnchor:historyCard.trailingAnchor constant:-16],
+        [hStack.bottomAnchor constraintEqualToAnchor:historyCard.bottomAnchor constant:-16]
+    ]];
+
     UILabel *tip = [[UILabel alloc] init];
-    tip.text = @"Tip: keep a bottle nearby. HydrateMate is a habit helper, not medical advice.";
+    tip.text = @"Tip: keep a bottle nearby. HydrateMate is a habit helper, not medical advice. Data stays on device.";
     tip.font = [UIFont systemFontOfSize:12];
     tip.textColor = [UIColor colorWithWhite:0.45 alpha:1.0];
     tip.numberOfLines = 0;
     tip.textAlignment = NSTextAlignmentCenter;
 
-    UIStackView *main = [[UIStackView alloc] initWithArrangedSubviews:@[self.subtitleLabel, card, btnRow, settings, tip]];
+    UIStackView *main = [[UIStackView alloc] initWithArrangedSubviews:@[subtitle, card, btnRow, quickRow, settings, historyCard, tip]];
     main.axis = UILayoutConstraintAxisVertical;
     main.spacing = 16;
     main.translatesAutoresizingMaskIntoConstraints = NO;
@@ -220,6 +253,29 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
         [main.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
         [main.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-24]
     ]];
+}
+
+- (UIButton *)primaryButton:(NSString *)title action:(SEL)action {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    [b setTitle:title forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    b.backgroundColor = [UIColor colorWithRed:0.06 green:0.45 blue:0.85 alpha:1.0];
+    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    b.layer.cornerRadius = 14;
+    b.contentEdgeInsets = UIEdgeInsetsMake(14, 12, 14, 12);
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return b;
+}
+- (UIButton *)secondaryButton:(NSString *)title action:(SEL)action {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    [b setTitle:title forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    b.backgroundColor = [UIColor colorWithRed:0.90 green:0.94 blue:0.99 alpha:1.0];
+    [b setTitleColor:[UIColor colorWithRed:0.06 green:0.45 blue:0.85 alpha:1.0] forState:UIControlStateNormal];
+    b.layer.cornerRadius = 14;
+    b.contentEdgeInsets = UIEdgeInsetsMake(12, 10, 12, 10);
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return b;
 }
 
 - (UIView *)cardView {
@@ -248,10 +304,28 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
         NSInteger left = self.goal - self.todayCount;
         self.streakLabel.text = [NSString stringWithFormat:@"%ld glass%@ to go. Next sip counts.", (long)left, left == 1 ? @"" : @"es"];
     }
+
+    // history
+    NSMutableArray *lines = [NSMutableArray array];
+    NSArray *keys = [[self.history allKeys] sortedArrayUsingSelector:@selector(compare:)];
+    NSArray *last = keys.count > 7 ? [keys subarrayWithRange:NSMakeRange(keys.count - 7, 7)] : keys;
+    for (NSString *k in [[last reverseObjectEnumerator] allObjects]) {
+        NSInteger c = [self.history[k] integerValue];
+        NSString *mark = c >= self.goal ? @"✅" : @"•";
+        [lines addObject:[NSString stringWithFormat:@"%@  %@  %ld glass(es) (%ld ml)", mark, k, (long)c, (long)(c * self.glassMl)]];
+    }
+    self.historyLabel.text = lines.count ? [lines componentsJoinedByString:@"\n"] : @"No history yet. Log your first glass today.";
 }
 
-- (void)addGlass {
-    self.todayCount += 1;
+- (void)addGlass { [self addGlasses:1]; }
+- (void)addQuick250 { [self addMl:250]; }
+- (void)addQuick500 { [self addMl:500]; }
+- (void)addMl:(NSInteger)ml {
+    NSInteger glasses = (NSInteger)ceil((double)ml / (double)MAX(self.glassMl,1));
+    [self addGlasses:glasses];
+}
+- (void)addGlasses:(NSInteger)n {
+    self.todayCount += n;
     [self saveState];
     [self refreshUI];
     UIImpactFeedbackGenerator *h = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
@@ -262,6 +336,17 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
     if (self.todayCount > 0) self.todayCount -= 1;
     [self saveState];
     [self refreshUI];
+}
+
+- (void)resetToday {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Reset today" message:@"Set today's count back to 0?" preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Reset" style:UIAlertActionStyleDestructive handler:^(__kindof UIAlertAction * _Nonnull action) {
+        self.todayCount = 0;
+        [self saveState];
+        [self refreshUI];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)goalChanged:(UIStepper *)s {
@@ -278,9 +363,15 @@ static NSString * const kGlassMlKey = @"hydrate_glass_ml";
     [self refreshUI];
 }
 
+- (void)shareSummary {
+    NSString *text = [NSString stringWithFormat:@"HydrateMate summary (%@): %ld/%ld glasses (%ld ml). Goal: %ld ml. #HydrateMate",
+                      [self todayString], (long)self.todayCount, (long)self.goal, (long)(self.todayCount*self.glassMl), (long)(self.goal*self.glassMl)];
+    UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[text] applicationActivities:nil];
+    [self presentViewController:av animated:YES completion:nil];
+}
+
 - (void)scheduleReminders {
     UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
-    [center removePendingNotificationRequestsWithIdentifiers:@[@"hydrate.reminder"]];
     [center removeAllPendingNotificationRequests];
 
     NSArray *hours = @[@8,@10,@12,@14,@16,@18,@20];
