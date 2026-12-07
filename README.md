@@ -1,39 +1,30 @@
-# Daily Life Solutions (Mobile)
+﻿# Daily Life Solutions (Mobile)
 
-Four small, practical mobile projects designed around common daily-life problems, plus an updated software-developer CV based on existing details.
+Four practical mobile projects (each also split into its own repo), plus an updated software-developer CV.
+
+## Repos (split)
+| Project | Stack | Repo |
+|---|---|---|
+| MedMind | React Native (Expo) | https://github.com/DOUGLASOFNIGERIA/medmind-app |
+| FridgeFriend | Flutter | https://github.com/DOUGLASOFNIGERIA/fridgefriend-flutter |
+| QuickBudget | Java (Android native) | https://github.com/DOUGLASOFNIGERIA/quickbudget-android |
+| HydrateMate | Objective-C (iOS native) | https://github.com/DOUGLASOFNIGERIA/hydratemate-ios |
 
 ## Projects
-
-| Project | Platform | Problem it solves | Test/Run |
-|---|---|---|---|
-| **MedMind** | React Native (Expo) | Missed medications and refill confusion | `cd MedMind && npm install && npx expo start` (scan with Expo Go) |
-| **FridgeFriend** | Flutter | Food waste from forgotten/expiring groceries | `cd FridgeFriend_flutter && flutter pub get && flutter run` |
-| **QuickBudget** | Java (Android native) | Losing track of daily spending and bill due dates | Open `QuickBudget_java` in Android Studio, sync Gradle, Run |
-| **HydrateMate** | Objective-C (iOS native) | Forgetting to drink water through the day | Open `HydrateMate_objc/HydrateMate.xcodeproj` in Xcode, Run |
-
-## Why these ideas
-- **Medication adherence** is a real daily challenge; reminders and a simple log reduce missed doses. (WHO highlights medication-without-harm/adherence as a global patient-safety issue.)
-- **Food waste** often happens at home because items expire unnoticed; a pantry/expiry tracker makes "use soon" visible. (UNEP Food Waste Index 2021 estimates households account for a large share of food waste.)
-- **Daily spending** leaks are easier to control with quick logging and category limits.
-- **Hydration** is an easy-to-miss habit; lightweight reminders and one-tap logging help.
+- **MedMind** – medication reminders, one-tap dose logging, refill alerts, adherence history, export summary. (Expo Go testable)
+- **FridgeFriend** – grocery expiry tracker with expiring-soon dashboard, search/filter, used-history undo/restore.
+- **QuickBudget** – daily expense logging with monthly budget progress/warnings, local storage.
+- **HydrateMate** – water intake tracker with goal/glass settings, 2-hour reminders, 7-day history, share summary.
 
 ## CV
-Updated software-developer CV (using existing details) is in [`cv/`](cv/):
-- `Afeez_Moshood_CV_Software_Developer_2026.md` (source)
-- `Afeez_Moshood_CV_Software_Developer_2026.html` (print-to-PDF ready)
+Updated software-developer CV (from existing details): `cv/` (DOCX/MD/HTML).
 
-## Store / Build notes
-See [`docs/RELEASE.md`](docs/RELEASE.md) for Google Play / App Store / Expo EAS build steps. This environment cannot produce signed store binaries (no Android SDK/Flutter/Xcode/Apple signing configured), but the projects are structured for those builds.
+## Run / test
+- MedMind: `cd MedMind && npm install && npx expo start` (scan QR with Expo Go)
+- FridgeFriend: `cd FridgeFriend_flutter && flutter pub get && flutter run`
+- QuickBudget: open `QuickBudget_java` in Android Studio and Run
+- HydrateMate: open `HydrateMate_objc/HydrateMate.xcodeproj` in Xcode and Run
 
-## Repo layout
-```
-MedMind/                 # Expo React Native app (runnable with Expo Go)
-FridgeFriend_flutter/    # Flutter app source
-QuickBudget_java/        # Android native (Java) Gradle project
-HydrateMate_objc/        # iOS native (Objective-C) Xcode project
-cv/                      # Updated CV
-docs/RELEASE.md          # Store build & submission checklist
-```
-
-## License
-MIT (see LICENSE).
+## Notes
+- Store builds require platform SDKs + signing (see `docs/RELEASE.md`). This environment couldn't produce signed Play Store/App Store binaries.
+- See each project's `REVIEW.md` for a systematic review and next-step roadmap.
