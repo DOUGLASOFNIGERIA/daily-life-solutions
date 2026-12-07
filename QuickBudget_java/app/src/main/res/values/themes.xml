@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.QuickBudget" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/green_700</item>
+        <item name="colorSecondary">@color/green_700</item>
+        <item name="android:statusBarColor">@color/green_900</item>
+    </style>
+</resources>

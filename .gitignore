@@ -1,0 +1,32 @@
+# general
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+# node/expo
+node_modules/
+.expo/
+dist/
+web-build/
+# flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+# android
+*.iml
+.gradle/
+local.properties
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+# ios
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Pods/

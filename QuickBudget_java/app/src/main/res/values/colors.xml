@@ -1,0 +1,11 @@
+<resources>
+    <color name="green_700">#1F7A5A</color>
+    <color name="green_900">#14523D</color>
+    <color name="mint">#EAF7F1</color>
+    <color name="surface">#F7FAF8</color>
+    <color name="text_primary">#16201B</color>
+    <color name="text_muted">#6B7A72</color>
+    <color name="danger">#D9534F</color>
+    <color name="amber">#E59A12</color>
+    <color name="white">#FFFFFF</color>
+</resources>

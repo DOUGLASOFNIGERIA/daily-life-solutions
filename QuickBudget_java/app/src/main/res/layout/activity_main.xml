@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="QuickBudget"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="See where your money goes, every day."
+            android:textColor="@color/text_muted"
+            android:layout_marginBottom="14dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:elevation="2dp">
+
+            <TextView android:id="@+id/txtMonth" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="This month" android:textColor="@color/text_muted" />
+            <TextView android:id="@+id/txtTotal" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="₦0" android:textSize="34sp" android:textStyle="bold" android:textColor="@color/green_700" />
+            <TextView android:id="@+id/txtBudget" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Budget: ₦0 • Left: ₦0" android:textColor="@color/text_primary" android:layout_marginTop="4dp"/>
+            <ProgressBar android:id="@+id/progressBudget" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="10dp" android:layout_marginTop="10dp"
+                android:max="100" android:progress="0" android:progressTint="@color/green_700"/>
+            <TextView android:id="@+id/txtHint" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Set a monthly budget to track your limit." android:textColor="@color/text_muted" android:layout_marginTop="8dp"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:elevation="2dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Add expense"
+                android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary"/>
+
+            <EditText android:id="@+id/inputAmount" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="Amount (e.g. 2500)" android:inputType="numberDecimal" android:layout_marginTop="8dp"/>
+
+            <EditText android:id="@+id/inputNote" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="Note (e.g. lunch, transport)" android:inputType="textCapSentences" android:layout_marginTop="8dp"/>
+
+            <Spinner android:id="@+id/spinnerCategory" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
+
+            <Button android:id="@+id/btnAdd" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Add expense" android:textAllCaps="false" android:layout_marginTop="10dp"
+                android:background="@drawable/btn_primary" android:textColor="@color/white" android:padding="12dp"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:elevation="2dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Monthly budget"
+                android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                <EditText android:id="@+id/inputBudget" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:hint="e.g. 150000" android:inputType="numberDecimal"/>
+                <Button android:id="@+id/btnSetBudget" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Set" android:textAllCaps="false" android:layout_marginStart="8dp"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Recent expenses"
+            android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+
+        <LinearLayout android:id="@+id/listContainer" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginTop="8dp" />
+
+        <TextView android:id="@+id/txtEmpty" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="No expenses yet. Add your first one above." android:textColor="@color/text_muted"
+            android:padding="16dp" android:gravity="center"/>
+
+    </LinearLayout>
+</ScrollView>
